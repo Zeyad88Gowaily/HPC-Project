@@ -1,0 +1,11 @@
+# Compiled binaries & build artifacts
+build/
+*.exe
+*.o
+*.obj
+*.out
+
+# OS / Editor temp files
+.DS_Store
+Thumbs.db
+*.log

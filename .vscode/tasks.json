@@ -1,0 +1,57 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build Sequential",
+      "type": "shell",
+      "command": "g++",
+      "args": [
+        "-O2",
+        "-Wall",
+        "-Wextra",
+        "-Icommon",
+        "sequential/cannon_seq.cpp",
+        "-o",
+        "build/cannon_seq.exe"
+      ],
+      "group": "build",
+      "problemMatcher": ["$gcc"]
+    },
+    {
+      "label": "Build OpenMP",
+      "type": "shell",
+      "command": "g++",
+      "args": [
+        "-O2",
+        "-Wall",
+        "-Wextra",
+        "-fopenmp",
+        "-Icommon",
+        "openmp/cannon_openmp.cpp",
+        "-o",
+        "build/cannon_openmp.exe"
+      ],
+      "group": "build",
+      "problemMatcher": ["$gcc"]
+    },
+    {
+      "label": "Build MPI",
+      "type": "shell",
+      "command": "g++",
+      "args": [
+        "-O2",
+        "-Wall",
+        "-Wextra",
+        "-Icommon",
+        "-IC:/Program Files (x86)/Microsoft SDKs/MPI/Include",
+        "mpi/cannon_mpi.cpp",
+        "-LC:/Program Files (x86)/Microsoft SDKs/MPI/Lib/x64",
+        "-lmsmpi",
+        "-o",
+        "build/cannon_mpi.exe"
+      ],
+      "group": "build",
+      "problemMatcher": ["$gcc"]
+    }
+  ]
+}

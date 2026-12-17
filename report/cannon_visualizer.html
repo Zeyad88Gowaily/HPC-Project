@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cannon's Algorithm — Smooth Live Visualizer</title>
+  <style>
+    :root {
+      --bg: #09090b;
+      --surface: #131318;
+      --surface-2: #1c1c24;
+      --border: #272732;
+      --text: #fafafa;
+      --muted: #a1a1aa;
+      --accent: #6366f1;
+      --accent-hover: #4f46e5;
+      --cyan: #38bdf8;
+      --cyan-bg: linear-gradient(135deg, rgba(14, 165, 233, 0.28), rgba(56, 189, 248, 0.14));
+      --rose: #fb7185;
+      --rose-bg: linear-gradient(135deg, rgba(244, 63, 94, 0.28), rgba(251, 113, 133, 0.14));
+      --emerald: #34d399;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 50% 0%, #171728 0%, var(--bg) 65%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px;
+      gap: 14px;
+    }
+
+    .header {
+      width: 100%;
+      max-width: 920px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .header h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
+    .header span { font-size: 0.85rem; color: var(--muted); }
+
+    .live-banner {
+      width: 100%;
+      max-width: 920px;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      border-radius: 12px;
+      padding: 9px 14px;
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.85rem;
+    }
+    .live-banner.show { display: flex; }
+    .live-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--emerald);
+      margin-right: 8px;
+      box-shadow: 0 0 8px var(--emerald);
+    }
+
+    .toolbar {
+      width: 100%;
+      max-width: 920px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 14px;
+    }
+
+    .group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+    button {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 14px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+    button:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-1px); }
+    button:active:not(:disabled) { transform: translateY(0); }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+    button.active { background: #fafafa; border-color: #fafafa; color: #09090b; }
+
+    select {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .caption {
+      width: 100%;
+      max-width: 920px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 12px;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      transition: border-left-color 0.4s ease;
+    }
+    .caption.mult-phase { border-left-color: var(--emerald); }
+    .caption-text { font-size: 0.94rem; transition: opacity 0.25s ease; }
+    .caption-text strong { color: #a5b4fc; margin-right: 6px; transition: color 0.35s ease; }
+    .caption.mult-phase .caption-text strong { color: var(--emerald); }
+
+    .step-pill {
+      font-family: Consolas, monospace;
+      font-size: 0.8rem;
+      color: var(--muted);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .stage {
+      width: 100%;
+      max-width: 920px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 36px 24px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      overflow: hidden;
+    }
+
+    .board { position: relative; }
+
+    /* Split-view intro chrome (Matrix A × Matrix B boxes) */
+    .split-box {
+      position: absolute;
+      border: 1.5px dashed var(--border);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.015);
+      transition: opacity 0.5s ease, transform 0.5s ease;
+      pointer-events: none;
+    }
+    .split-box.hidden {
+      opacity: 0;
+      transform: scale(0.94);
+    }
+    .split-title {
+      position: absolute;
+      top: -28px;
+      left: 0;
+      width: 100%;
+      text-align: center;
+      font-size: 0.92rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .split-times {
+      position: absolute;
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--muted);
+      transform: translate(-50%, -50%);
+      transition: opacity 0.45s ease, transform 0.45s ease;
+      pointer-events: none;
+    }
+    .split-times.hidden {
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.5);
+    }
+
+    /* Processor cell frames */
+    .cell-frame {
+      position: absolute;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      background: #0e0e13;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 9px 10px;
+      transition:
+        opacity 0.55s ease,
+        transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 0.5s ease,
+        box-shadow 0.5s ease,
+        background 0.5s ease;
+    }
+    .cell-frame.hidden {
+      opacity: 0;
+      transform: scale(0.9);
+      pointer-events: none;
+    }
+    .cell-frame.glow {
+      border-color: var(--emerald);
+      background: rgba(16, 185, 129, 0.065);
+      box-shadow: 0 0 28px rgba(52, 211, 153, 0.2);
+    }
+    .cell-head {
+      font-family: Consolas, monospace;
+      font-size: 0.72rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .mul-spark {
+      position: absolute;
+      left: 50%;
+      top: 46%;
+      transform: translate(-50%, -50%) scale(0.5);
+      font-size: 1rem;
+      font-weight: 800;
+      color: #fff;
+      opacity: 0;
+      transition: opacity 0.4s ease, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+    .cell-frame.glow .mul-spark {
+      opacity: 0.95;
+      transform: translate(-50%, -50%) scale(1.1);
+    }
+
+    .sum-bar {
+      border-top: 1px solid var(--border);
+      padding-top: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      font-family: Consolas, monospace;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+    .sum-num {
+      color: var(--emerald);
+      font-weight: 800;
+      font-size: 1rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .float-add {
+      position: absolute;
+      left: 50%;
+      bottom: 34px;
+      transform: translate(-50%, 8px) scale(0.9);
+      background: var(--emerald);
+      color: #052e16;
+      font-family: Consolas, monospace;
+      font-size: 0.74rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .float-add.show {
+      opacity: 1;
+      transform: translate(-50%, -5px) scale(1);
+    }
+
+    .tile {
+      position: absolute;
+      top: 0;
+      left: 0;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: Consolas, monospace;
+      pointer-events: none;
+      will-change: transform, opacity;
+      z-index: 5;
+      transition: box-shadow 0.45s ease;
+    }
+    .tile-a {
+      background: var(--cyan-bg);
+      border: 1.5px solid var(--cyan);
+      color: #e0f2fe;
+    }
+    .tile-b {
+      background: var(--rose-bg);
+      border: 1.5px solid var(--rose);
+      color: #ffe4e6;
+    }
+    .tile .sub { font-size: 0.66rem; opacity: 0.78; }
+    .tile .num { font-size: 1.25rem; font-weight: 800; line-height: 1.1; }
+    .tile.mult-hit-a { box-shadow: 0 0 20px rgba(56, 189, 248, 0.48); }
+    .tile.mult-hit-b { box-shadow: 0 0 20px rgba(251, 113, 133, 0.48); }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 20px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    .legend span { display: inline-flex; align-items: center; gap: 7px; }
+    .swatch { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>Cannon's Algorithm — Animated Visualizer</h1>
+    <span>Live C++ Viewer (auto-syncs with report/live_data.js)</span>
+  </div>
+
+  <div id="liveBanner" class="live-banner">
+    <div><span class="live-dot"></span><strong id="liveMode">Live C++ Run</strong> — <span id="liveDetails"></span></div>
+    <span id="liveVerify" style="font-family: Consolas, monospace; font-weight: 700; color: var(--emerald);"></span>
+  </div>
+
+  <div class="toolbar">
+    <div class="group">
+      <button id="btnPrev">← Prev</button>
+      <button id="btnNext" class="primary">Next →</button>
+      <button id="btnPlay">▶ Play</button>
+      <button id="btnReset">↺ Reset</button>
+      <select id="speedSel" title="Animation Speed">
+        <option value="2200">Slow</option>
+        <option value="1500" selected>Normal</option>
+        <option value="950">Fast</option>
+      </select>
+    </div>
+    <div class="group">
+      <span style="color: var(--muted); font-size: 0.84rem;">Grid:</span>
+      <button id="g2">2×2</button>
+      <button id="g3" class="active">3×3</button>
+      <button id="g4">4×4</button>
+      <button id="btnRand">🎲 Random</button>
+    </div>
+  </div>
+
+  <div id="captionBox" class="caption">
+    <div id="captionText" class="caption-text"><strong id="capTitle">Inputs:</strong><span id="capDesc"></span></div>
+    <span id="stepPill" class="step-pill">Step 0 / 0</span>
+  </div>
+
+  <div class="stage">
+    <div id="board" class="board"></div>
+    <div class="legend">
+      <span><i class="swatch" style="background: var(--cyan);"></i>Matrix A (slides LEFT ←)</span>
+      <span><i class="swatch" style="background: var(--rose);"></i>Matrix B (slides UP ↑)</span>
+      <span><i class="swatch" style="background: var(--emerald);"></i>Sum Counter (Result C)</span>
+    </div>
+  </div>
+
+  <script>
+    let n = 3;
+    let Avals = [];
+    let Bvals = [];
+    let steps = [];
+    let stepIdx = 0;
+    let prevStepIdx = 0;
+    let timer = null;
+
+    let CELL = 148;
+    const GAP = 16;
+    let BOARD_W = 600;
+    let BOARD_H = 480;
+    let GRID_OX = 0;
+    let SPLIT_A_OX = 0, SPLIT_B_OX = 0, SPLIT_OY = 0;
+    let TILE_W = 58, TILE_H = 62, SPLIT_GAP = 10;
+
+    function initNumbers(random = false) {
+      if (!random && n === 3) {
+        Avals = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+        Bvals = [9, 8, 7, 6, 5, 4, 3, 2, 1];
+      } else if (!random && n === 2) {
+        Avals = [5, 8, 3, 1];
+        Bvals = [6, 2, 7, 1];
+      } else {
+        Avals = Array.from({ length: n * n }, () => Math.floor(Math.random() * 9) + 1);
+        Bvals = Array.from({ length: n * n }, () => Math.floor(Math.random() * 9) + 1);
+      }
+    }
+
+    function buildTimeline() {
+      const list = [];
+      let posA = Array.from({ length: n * n }, (_, id) => ({ r: Math.floor(id / n), c: id % n }));
+      let posB = Array.from({ length: n * n }, (_, id) => ({ r: Math.floor(id / n), c: id % n }));
+      let sums = Array(n * n).fill(0);
+      let deltas = Array(n * n).fill(null);
+
+      const snap = (title, desc, isMult, isSplit = false) => ({
+        title, desc, isMult, isSplit,
+        posA: posA.map(p => ({ ...p })),
+        posB: posB.map(p => ({ ...p })),
+        sums: [...sums],
+        deltas: [...deltas]
+      });
+
+      // Step 0: Two separate input matrices A and B!
+      list.push(snap(
+        "Input Matrices:",
+        `Two separate ${n}×${n} matrices A (cyan) and B (rose) ready to multiply.`,
+        false,
+        true
+      ));
+
+      // Step 1: Merge A and B into the processor grid cells!
+      list.push(snap(
+        "Merge into Grid:",
+        `Pair each A(i,j) and B(i,j) into cell P(i,j) with a running sum = 0.`,
+        false,
+        false
+      ));
+
+      // Skew A row by row (1 step left at a time)
+      for (let row = 1; row < n; row++) {
+        for (let k = 1; k <= row; k++) {
+          posA = posA.map((p, id) =>
+            Math.floor(id / n) === row ? { r: p.r, c: (p.c - 1 + n) % n } : p
+          );
+          list.push(snap(
+            `Skew A — Row ${row} (${k}/${row}):`,
+            `Row ${row} of A slides 1 step LEFT (leftmost tile wraps around to the right).`,
+            false
+          ));
+        }
+      }
+
+      // Skew B col by col (1 step up at a time)
+      for (let col = 1; col < n; col++) {
+        for (let k = 1; k <= col; k++) {
+          posB = posB.map((p, id) =>
+            (id % n) === col ? { r: (p.r - 1 + n) % n, c: p.c } : p
+          );
+          list.push(snap(
+            `Skew B — Col ${col} (${k}/${col}):`,
+            `Column ${col} of B slides 1 step UP (top tile wraps around to the bottom).`,
+            false
+          ));
+        }
+      }
+
+      // Multiply & Shift loop
+      for (let s = 0; s < n; s++) {
+        deltas = Array(n * n).fill(null);
+        for (let r = 0; r < n; r++) {
+          for (let c = 0; c < n; c++) {
+            const aId = posA.findIndex(p => p.r === r && p.c === c);
+            const bId = posB.findIndex(p => p.r === r && p.c === c);
+            const prod = Avals[aId] * Bvals[bId];
+            sums[r * n + c] += prod;
+            deltas[r * n + c] = `+${prod}`;
+          }
+        }
+        const isLast = s === n - 1;
+        list.push(snap(
+          `Multiply #${s + 1}:`,
+          isLast
+            ? "Every cell multiplies A × B and adds to sum. Done — final Matrix C is complete!"
+            : "Every cell multiplies its A × B in parallel and adds the product to sum.",
+          true
+        ));
+
+        if (!isLast) {
+          deltas = Array(n * n).fill(null);
+          posA = posA.map(p => ({ r: p.r, c: (p.c - 1 + n) % n }));
+          posB = posB.map(p => ({ r: (p.r - 1 + n) % n, c: p.c }));
+          list.push(snap(
+            `Shift #${s + 1}:`,
+            "All A tiles slide 1 step LEFT and all B tiles slide 1 step UP simultaneously.",
+            false
+          ));
+        }
+      }
+      return list;
+    }
+
+    let cellEls = [], sumEls = [], floatEls = [], tileAEls = [], tileBEls = [];
+    let splitBoxA = null, splitBoxB = null, splitTimes = null;
+    let curCoordA = [], curCoordB = [], displayedSums = [];
+
+    function getCoords(pos, isA, isMult, isSplit) {
+      if (isSplit) {
+        const ox = isA ? SPLIT_A_OX : SPLIT_B_OX;
+        return {
+          x: ox + pos.c * (TILE_W + SPLIT_GAP),
+          y: SPLIT_OY + pos.r * (TILE_H + SPLIT_GAP)
+        };
+      }
+      const tileTop = Math.floor(CELL * 0.24);
+      const nudge = isMult ? 4 : 0;
+      const x = isA
+        ? GRID_OX + pos.c * (CELL + GAP) + 10 + nudge
+        : GRID_OX + pos.c * (CELL + GAP) + 20 + TILE_W - nudge;
+      const y = pos.r * (CELL + GAP) + tileTop;
+      return { x, y };
+    }
+
+    function animateTile(el, fromPos, toPos, fromXY, toXY, isA, fromSplit, toSplit, duration) {
+      el.getAnimations().forEach(a => a.cancel());
+
+      if (Math.abs(fromXY.x - toXY.x) < 0.5 && Math.abs(fromXY.y - toXY.y) < 0.5) {
+        el.style.transform = `translate3d(${toXY.x}px, ${toXY.y}px, 0)`;
+        el.style.opacity = "1";
+        return;
+      }
+
+      // Direct smooth glide when merging or un-merging between Split Inputs and Grid
+      if (fromSplit || toSplit) {
+        const anim = el.animate([
+          { transform: `translate3d(${fromXY.x}px, ${fromXY.y}px, 0)` },
+          { transform: `translate3d(${toXY.x}px, ${toXY.y}px, 0)` }
+        ], {
+          duration: 920,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          fill: "forwards"
+        });
+        anim.onfinish = () => {
+          el.style.transform = `translate3d(${toXY.x}px, ${toXY.y}px, 0)`;
+          el.style.opacity = "1";
+          anim.cancel();
+        };
+        return;
+      }
+
+      const stepPx = CELL + GAP;
+      const dCol = toPos.c - fromPos.c;
+      const dRow = toPos.r - fromPos.r;
+      const isWrapLeft = isA && dCol === n - 1;
+      const isWrapRight = isA && dCol === -(n - 1);
+      const isWrapUp = !isA && dRow === n - 1;
+      const isWrapDown = !isA && dRow === -(n - 1);
+
+      if (isWrapLeft || isWrapRight || isWrapUp || isWrapDown) {
+        const exitX = fromXY.x + (isWrapLeft ? -stepPx * 0.55 : isWrapRight ? stepPx * 0.55 : 0);
+        const exitY = fromXY.y + (isWrapUp ? -stepPx * 0.55 : isWrapDown ? stepPx * 0.55 : 0);
+        const enterX = toXY.x + (isWrapLeft ? stepPx * 0.55 : isWrapRight ? -stepPx * 0.55 : 0);
+        const enterY = toXY.y + (isWrapUp ? stepPx * 0.55 : isWrapDown ? -stepPx * 0.55 : 0);
+
+        const anim = el.animate([
+          { transform: `translate3d(${fromXY.x}px, ${fromXY.y}px, 0)`, opacity: 1, offset: 0 },
+          { transform: `translate3d(${exitX}px, ${exitY}px, 0)`, opacity: 0, offset: 0.45 },
+          { transform: `translate3d(${enterX}px, ${enterY}px, 0)`, opacity: 0, offset: 0.55 },
+          { transform: `translate3d(${toXY.x}px, ${toXY.y}px, 0)`, opacity: 1, offset: 1 }
+        ], {
+          duration,
+          easing: "cubic-bezier(0.25, 0.8, 0.25, 1)",
+          fill: "forwards"
+        });
+        anim.onfinish = () => {
+          el.style.transform = `translate3d(${toXY.x}px, ${toXY.y}px, 0)`;
+          el.style.opacity = "1";
+          anim.cancel();
+        };
+      } else {
+        const anim = el.animate([
+          { transform: `translate3d(${fromXY.x}px, ${fromXY.y}px, 0)` },
+          { transform: `translate3d(${toXY.x}px, ${toXY.y}px, 0)` }
+        ], {
+          duration,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          fill: "forwards"
+        });
+        anim.onfinish = () => {
+          el.style.transform = `translate3d(${toXY.x}px, ${toXY.y}px, 0)`;
+          anim.cancel();
+        };
+      }
+    }
+
+    function animateNumber(el, fromVal, toVal, duration = 500) {
+      if (fromVal === toVal) {
+        el.textContent = toVal;
+        return;
+      }
+      const startTime = performance.now();
+      function tick(now) {
+        const t = Math.min(1, (now - startTime) / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        el.textContent = Math.round(fromVal + (toVal - fromVal) * eased);
+        if (t < 1) requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    }
+
+    function buildBoardDOM() {
+      CELL = n === 4 ? 120 : n === 3 ? 148 : 168;
+      TILE_W = Math.floor((CELL - 30) / 2);
+      TILE_H = Math.floor(CELL * 0.42);
+      SPLIT_GAP = 10;
+
+      const gridTotal = n * CELL + (n - 1) * GAP;
+      const matW = n * TILE_W + (n - 1) * SPLIT_GAP;
+      const matH = n * TILE_H + (n - 1) * SPLIT_GAP;
+      const midGap = 76;
+      const splitTotal = matW * 2 + midGap;
+
+      BOARD_W = Math.max(gridTotal, splitTotal + 36);
+      BOARD_H = Math.max(gridTotal, matH + 56);
+      GRID_OX = Math.floor((BOARD_W - gridTotal) / 2);
+
+      const splitStart = Math.floor((BOARD_W - splitTotal) / 2);
+      SPLIT_A_OX = splitStart;
+      SPLIT_B_OX = splitStart + matW + midGap;
+      SPLIT_OY = Math.floor((BOARD_H - matH) / 2) + 8;
+
+      const board = document.getElementById("board");
+      board.style.width = BOARD_W + "px";
+      board.style.height = BOARD_H + "px";
+      board.innerHTML = "";
+
+      cellEls = []; sumEls = []; floatEls = []; tileAEls = []; tileBEls = [];
+      curCoordA = []; curCoordB = []; displayedSums = Array(n * n).fill(0);
+
+      // Split input frames (Matrix A × Matrix B)
+      const pad = 14;
+      splitBoxA = document.createElement("div");
+      splitBoxA.className = "split-box";
+      splitBoxA.style.left = (SPLIT_A_OX - pad) + "px";
+      splitBoxA.style.top = (SPLIT_OY - pad) + "px";
+      splitBoxA.style.width = (matW + pad * 2) + "px";
+      splitBoxA.style.height = (matH + pad * 2) + "px";
+      splitBoxA.innerHTML = `<div class="split-title" style="color: var(--cyan);">Matrix A (${n}×${n})</div>`;
+      board.appendChild(splitBoxA);
+
+      splitBoxB = document.createElement("div");
+      splitBoxB.className = "split-box";
+      splitBoxB.style.left = (SPLIT_B_OX - pad) + "px";
+      splitBoxB.style.top = (SPLIT_OY - pad) + "px";
+      splitBoxB.style.width = (matW + pad * 2) + "px";
+      splitBoxB.style.height = (matH + pad * 2) + "px";
+      splitBoxB.innerHTML = `<div class="split-title" style="color: var(--rose);">Matrix B (${n}×${n})</div>`;
+      board.appendChild(splitBoxB);
+
+      splitTimes = document.createElement("div");
+      splitTimes.className = "split-times";
+      splitTimes.textContent = "×";
+      splitTimes.style.left = Math.floor(BOARD_W / 2) + "px";
+      splitTimes.style.top = Math.floor(SPLIT_OY + matH / 2) + "px";
+      board.appendChild(splitTimes);
+
+      // Merged processor cell frames
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          const el = document.createElement("div");
+          el.className = "cell-frame hidden";
+          el.style.width = CELL + "px";
+          el.style.height = CELL + "px";
+          el.style.left = (GRID_OX + c * (CELL + GAP)) + "px";
+          el.style.top = (r * (CELL + GAP)) + "px";
+          el.innerHTML = `
+            <div class="cell-head"><span>P(${r},${c})</span><span>C${r}${c}</span></div>
+            <div class="mul-spark">×</div>
+            <div class="float-add"></div>
+            <div class="sum-bar">sum = <span class="sum-num">0</span></div>
+          `;
+          board.appendChild(el);
+          cellEls.push(el);
+          sumEls.push(el.querySelector(".sum-num"));
+          floatEls.push(el.querySelector(".float-add"));
+        }
+      }
+
+      // Tiles (start in split A / B positions!)
+      const initStep = steps[0];
+      for (let id = 0; id < n * n; id++) {
+        const r = Math.floor(id / n), c = id % n;
+
+        const aEl = document.createElement("div");
+        aEl.className = "tile tile-a";
+        aEl.style.width = TILE_W + "px";
+        aEl.style.height = TILE_H + "px";
+        aEl.innerHTML = `<span class="sub">A${r}${c}</span><span class="num">${Avals[id]}</span>`;
+        const ca = getCoords(initStep.posA[id], true, false, true);
+        aEl.style.transform = `translate3d(${ca.x}px, ${ca.y}px, 0)`;
+        curCoordA.push(ca);
+        board.appendChild(aEl);
+        tileAEls.push(aEl);
+
+        const bEl = document.createElement("div");
+        bEl.className = "tile tile-b";
+        bEl.style.width = TILE_W + "px";
+        bEl.style.height = TILE_H + "px";
+        bEl.innerHTML = `<span class="sub">B${r}${c}</span><span class="num">${Bvals[id]}</span>`;
+        const cb = getCoords(initStep.posB[id], false, false, true);
+        bEl.style.transform = `translate3d(${cb.x}px, ${cb.y}px, 0)`;
+        curCoordB.push(cb);
+        board.appendChild(bEl);
+        tileBEls.push(bEl);
+      }
+    }
+
+    function renderStep(instant = false) {
+      const st = steps[stepIdx];
+      const prev = steps[prevStepIdx] || st;
+      const moveDur = instant ? 0 : (st.isMult ? 400 : 780);
+
+      const capEl = document.getElementById("captionText");
+      capEl.style.opacity = "0.2";
+      requestAnimationFrame(() => {
+        document.getElementById("capTitle").textContent = st.title;
+        document.getElementById("capDesc").textContent = st.desc;
+        capEl.style.opacity = "1";
+      });
+
+      document.getElementById("captionBox").classList.toggle("mult-phase", st.isMult);
+      document.getElementById("stepPill").textContent = `Step ${stepIdx} / ${steps.length - 1}`;
+      document.getElementById("btnPrev").disabled = stepIdx === 0;
+      document.getElementById("btnNext").disabled = stepIdx === steps.length - 1;
+
+      [2, 3, 4].forEach(sz => {
+        document.getElementById("g" + sz).classList.toggle("active", n === sz);
+      });
+
+      // Toggle split frames vs merged processor frames
+      splitBoxA.classList.toggle("hidden", !st.isSplit);
+      splitBoxB.classList.toggle("hidden", !st.isSplit);
+      splitTimes.classList.toggle("hidden", !st.isSplit);
+      cellEls.forEach(el => el.classList.toggle("hidden", st.isSplit));
+
+      for (let id = 0; id < n * n; id++) {
+        const toA = getCoords(st.posA[id], true, st.isMult, st.isSplit);
+        tileAEls[id].classList.toggle("mult-hit-a", st.isMult);
+        if (instant) {
+          tileAEls[id].getAnimations().forEach(a => a.cancel());
+          tileAEls[id].style.transform = `translate3d(${toA.x}px, ${toA.y}px, 0)`;
+          tileAEls[id].style.opacity = "1";
+        } else {
+          animateTile(tileAEls[id], prev.posA[id], st.posA[id], curCoordA[id], toA, true, prev.isSplit, st.isSplit, moveDur);
+        }
+        curCoordA[id] = toA;
+
+        const toB = getCoords(st.posB[id], false, st.isMult, st.isSplit);
+        tileBEls[id].classList.toggle("mult-hit-b", st.isMult);
+        if (instant) {
+          tileBEls[id].getAnimations().forEach(a => a.cancel());
+          tileBEls[id].style.transform = `translate3d(${toB.x}px, ${toB.y}px, 0)`;
+          tileBEls[id].style.opacity = "1";
+        } else {
+          animateTile(tileBEls[id], prev.posB[id], st.posB[id], curCoordB[id], toB, false, prev.isSplit, st.isSplit, moveDur);
+        }
+        curCoordB[id] = toB;
+      }
+
+      for (let idx = 0; idx < n * n; idx++) {
+        cellEls[idx].classList.toggle("glow", st.isMult);
+        if (instant) {
+          sumEls[idx].textContent = st.sums[idx];
+        } else {
+          animateNumber(sumEls[idx], displayedSums[idx], st.sums[idx], 500);
+        }
+        displayedSums[idx] = st.sums[idx];
+
+        if (st.deltas[idx]) {
+          floatEls[idx].textContent = st.deltas[idx];
+          floatEls[idx].classList.add("show");
+        } else {
+          floatEls[idx].classList.remove("show");
+        }
+      }
+
+      prevStepIdx = stepIdx;
+    }
+
+    function stopPlay() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+        document.getElementById("btnPlay").textContent = "▶ Play";
+      }
+    }
+
+    function startPlay() {
+      if (stepIdx === steps.length - 1) {
+        stepIdx = 0;
+        prevStepIdx = 0;
+        renderStep(true);
+      }
+      document.getElementById("btnPlay").textContent = "⏸ Pause";
+      const delay = Number(document.getElementById("speedSel").value);
+      timer = setInterval(() => {
+        if (stepIdx < steps.length - 1) {
+          stepIdx++;
+          renderStep(false);
+        } else {
+          stopPlay();
+        }
+      }, delay);
+    }
+
+    function resetAll(random = false) {
+      stopPlay();
+      initNumbers(random);
+      steps = buildTimeline();
+      stepIdx = 0;
+      prevStepIdx = 0;
+      buildBoardDOM();
+      renderStep(true);
+    }
+
+    document.getElementById("btnPrev").onclick = () => { stopPlay(); if (stepIdx > 0) { stepIdx--; renderStep(false); } };
+    document.getElementById("btnNext").onclick = () => { stopPlay(); if (stepIdx < steps.length - 1) { stepIdx++; renderStep(false); } };
+    document.getElementById("btnReset").onclick = () => { stopPlay(); stepIdx = 0; prevStepIdx = 0; renderStep(true); };
+    document.getElementById("btnPlay").onclick = () => timer ? stopPlay() : startPlay();
+    document.getElementById("speedSel").onchange = () => { if (timer) { stopPlay(); startPlay(); } };
+    [2, 3, 4].forEach(sz => {
+      document.getElementById("g" + sz).onclick = () => { n = sz; resetAll(false); };
+    });
+    document.getElementById("btnRand").onclick = () => resetAll(true);
+
+    resetAll(false);
+
+    // Live-sync with C++ runs exported to report/live_data.js
+    let lastLiveSig = "";
+    function checkLiveRun() {
+      const old = document.getElementById("liveScriptTag");
+      if (old) old.remove();
+      const s = document.createElement("script");
+      s.id = "liveScriptTag";
+      s.src = "live_data.js?v=" + Date.now();
+      s.onload = () => {
+        const d = window.LIVE_RUN;
+        if (!d || !d.A || !d.B || d.n < 2 || d.n > 4) return;
+        const sig = `${d.ts}-${d.mode}-${d.n}-${d.A.join(",")}-${d.B.join(",")}`;
+        if (sig === lastLiveSig) return;
+        lastLiveSig = sig;
+
+        stopPlay();
+        n = d.n;
+        Avals = d.A.map(Number);
+        Bvals = d.B.map(Number);
+        steps = buildTimeline();
+        stepIdx = 0;
+        prevStepIdx = 0;
+        buildBoardDOM();
+        renderStep(true);
+
+        const finalSums = steps[steps.length - 1].sums;
+        const matches = d.C && finalSums.every((v, i) => Math.abs(v - Number(d.C[i])) < 1e-6);
+
+        document.getElementById("liveBanner").classList.add("show");
+        document.getElementById("liveMode").textContent = `Live C++ (${d.mode})`;
+        document.getElementById("liveDetails").textContent =
+          `n = ${d.n}×${d.n}  |  ${d.workers} worker${d.workers > 1 ? "s" : ""}  |  ${d.time} s`;
+        document.getElementById("liveVerify").textContent =
+          matches ? "✓ Matches C++ Output" : "⚠ Mismatch vs C++ Output";
+      };
+      s.onerror = () => {};
+      document.body.appendChild(s);
+    }
+
+    checkLiveRun();
+    setInterval(checkLiveRun, 1000);
+  </script>
+</body>
+</html>
