@@ -9,90 +9,157 @@
 
 using namespace std;
 
-// Fill an n x n matrix (1D row-major) with deterministic numbers 1..9
-inline void fillMatrix(vector<double>& mat, int n, unsigned int seed) {
-    mat.resize(n * n);
+// Fill an n x n matrix with random integers from 1 to 9
+inline void fillMatrix(vector<double>& matrix, int matrixSize, unsigned int seed)
+{
+    int totalElements = matrixSize * matrixSize;
+    matrix.resize(totalElements);
     srand(seed);
-    for (int i = 0; i < n * n; i++) {
-        mat[i] = (rand() % 9) + 1;
+
+    for (int index = 0; index < totalElements; index++)
+    {
+        matrix[index] = (rand() % 9) + 1;
     }
 }
 
-// Print an n x n matrix (use for small n <= 10)
-inline void printMatrix(const vector<double>& mat, int n, string name) {
-    cout << name << " (" << n << "x" << n << "):\n";
-    for (int r = 0; r < n; r++) {
-        for (int c = 0; c < n; c++) {
-            cout << mat[r * n + c] << "\t";
+// Print an n x n matrix
+inline void printMatrix(const vector<double>& matrix, int matrixSize, string matrixName)
+{
+    cout << matrixName << " (" << matrixSize << "x" << matrixSize << "):\n";
+
+    for (int row = 0; row < matrixSize; row++)
+    {
+        for (int column = 0; column < matrixSize; column++)
+        {
+            cout << matrix[row * matrixSize + column] << "\t";
         }
         cout << "\n";
     }
     cout << "\n";
 }
 
-// Smallest multiple of q that is >= n
-inline int computePaddedSize(int n, int q) {
-    return ((n + q - 1) / q) * q;
+// Round matrixSize up to the next multiple of gridSize
+inline int computePaddedSize(int matrixSize, int gridSize)
+{
+    int remainder = matrixSize % gridSize;
+    if (remainder == 0)
+    {
+        return matrixSize;
+    }
+    return matrixSize + (gridSize - remainder);
 }
 
-// Copy n x n matrix into top-left of a zero-filled n_pad x n_pad matrix
-inline vector<double> padMatrix(const vector<double>& src, int n, int n_pad) {
-    vector<double> dst(n_pad * n_pad, 0.0);
-    for (int r = 0; r < n; r++) {
-        for (int c = 0; c < n; c++) {
-            dst[r * n_pad + c] = src[r * n + c];
+// Copy matrix into a larger zero-filled matrix
+inline vector<double> padMatrix(const vector<double>& source, int originalSize, int paddedSize)
+{
+    vector<double> padded(paddedSize * paddedSize, 0.0);
+
+    for (int row = 0; row < originalSize; row++)
+    {
+        for (int column = 0; column < originalSize; column++)
+        {
+            padded[row * paddedSize + column] = source[row * originalSize + column];
         }
     }
-    return dst;
+    return padded;
 }
 
-// Extract top-left n x n matrix back from n_pad x n_pad matrix
-inline vector<double> unpadMatrix(const vector<double>& src, int n_pad, int n) {
-    vector<double> dst(n * n, 0.0);
-    for (int r = 0; r < n; r++) {
-        for (int c = 0; c < n; c++) {
-            dst[r * n + c] = src[r * n_pad + c];
+// Remove extra zero rows and columns
+inline vector<double> unpadMatrix(const vector<double>& padded, int paddedSize, int originalSize)
+{
+    vector<double> result(originalSize * originalSize, 0.0);
+
+    for (int row = 0; row < originalSize; row++)
+    {
+        for (int column = 0; column < originalSize; column++)
+        {
+            result[row * originalSize + column] = padded[row * paddedSize + column];
         }
     }
-    return dst;
+    return result;
 }
 
-// Check if two n x n matrices match within a small tolerance
-inline bool verifyMatrices(const vector<double>& C1, const vector<double>& C2, int n) {
-    for (int i = 0; i < n * n; i++) {
-        if (fabs(C1[i] - C2[i]) > 1e-6) {
+// Compare two matrices element by element
+inline bool verifyMatrices(const vector<double>& firstMatrix, const vector<double>& secondMatrix, int matrixSize)
+{
+    int totalElements = matrixSize * matrixSize;
+
+    for (int index = 0; index < totalElements; index++)
+    {
+        double difference = fabs(firstMatrix[index] - secondMatrix[index]);
+        if (difference > 1e-6)
+        {
             return false;
         }
     }
     return true;
 }
 
-// Export small runs (n <= 4) to report/live_data.js for the live HTML visualizer
-inline void saveForVisualizer(string mode, int n,
-                              const vector<double>& A,
-                              const vector<double>& B,
-                              const vector<double>& C,
-                              double elapsed, int workers = 1) {
-    if (n < 2 || n > 4) return;
-    ofstream out("report/live_data.js");
-    if (!out) return;
+// Simple sequential multiplication used to check parallel output
+inline vector<double> multiplySimple(const vector<double>& matrixA, const vector<double>& matrixB, int matrixSize)
+{
+    vector<double> result(matrixSize * matrixSize, 0.0);
 
-    auto writeArr = [&](const vector<double>& v) {
-        out << "[";
-        for (int i = 0; i < n * n; i++) {
-            out << v[i] << (i + 1 < n * n ? "," : "");
+    for (int row = 0; row < matrixSize; row++)
+    {
+        for (int middle = 0; middle < matrixSize; middle++)
+        {
+            for (int column = 0; column < matrixSize; column++)
+            {
+                result[row * matrixSize + column] +=
+                    matrixA[row * matrixSize + middle] * matrixB[middle * matrixSize + column];
+            }
         }
-        out << "]";
-    };
+    }
+    return result;
+}
 
-    out << "window.LIVE_RUN = {"
-        << "ts:" << time(nullptr) << ","
-        << "mode:\"" << mode << "\","
-        << "n:" << n << ","
-        << "workers:" << workers << ","
-        << "time:" << elapsed << ","
-        << "A:"; writeArr(A); out << ","
-        << "B:"; writeArr(B); out << ","
-        << "C:"; writeArr(C);
-    out << "};\n";
+// Export small runs (2x2 to 4x4) for the HTML visualizer
+inline void saveForVisualizer(string mode, int matrixSize,
+                              const vector<double>& matrixA,
+                              const vector<double>& matrixB,
+                              const vector<double>& matrixC,
+                              double elapsedTime, int workerCount = 1)
+{
+    if (matrixSize < 2 || matrixSize > 4)
+    {
+        return;
+    }
+
+    ofstream outputFile("report/live_data.js");
+    if (!outputFile)
+    {
+        return;
+    }
+
+    int totalElements = matrixSize * matrixSize;
+
+    outputFile << "window.LIVE_RUN = {"
+               << "ts:" << time(nullptr) << ","
+               << "mode:\"" << mode << "\","
+               << "n:" << matrixSize << ","
+               << "workers:" << workerCount << ","
+               << "time:" << elapsedTime << ",A:[";
+
+    for (int index = 0; index < totalElements; index++)
+    {
+        outputFile << matrixA[index];
+        if (index + 1 < totalElements) outputFile << ",";
+    }
+
+    outputFile << "],B:[";
+    for (int index = 0; index < totalElements; index++)
+    {
+        outputFile << matrixB[index];
+        if (index + 1 < totalElements) outputFile << ",";
+    }
+
+    outputFile << "],C:[";
+    for (int index = 0; index < totalElements; index++)
+    {
+        outputFile << matrixC[index];
+        if (index + 1 < totalElements) outputFile << ",";
+    }
+
+    outputFile << "]};\n";
 }
