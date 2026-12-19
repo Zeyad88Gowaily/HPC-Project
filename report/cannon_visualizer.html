@@ -6,25 +6,29 @@
   <title>Cannon's Algorithm — Smooth Live Visualizer</title>
   <style>
     :root {
-      --bg: #09090b;
-      --surface: #131318;
-      --surface-2: #1c1c24;
-      --border: #272732;
-      --text: #fafafa;
-      --muted: #a1a1aa;
-      --accent: #6366f1;
-      --accent-hover: #4f46e5;
+      --bg: #0b0d14;
+      --surface: #141824;
+      --surface-2: #1d2233;
+      --border: #2c3347;
+      --text: #f8fafc;
+      --muted: #9aa6be;
+      --accent: #5b6cf9;
+      --accent-hover: #4a5ae8;
       --cyan: #38bdf8;
-      --cyan-bg: linear-gradient(135deg, rgba(14, 165, 233, 0.28), rgba(56, 189, 248, 0.14));
+      --cyan-bg: linear-gradient(145deg, rgba(14, 165, 233, 0.36), rgba(3, 105, 161, 0.24));
       --rose: #fb7185;
-      --rose-bg: linear-gradient(135deg, rgba(244, 63, 94, 0.28), rgba(251, 113, 133, 0.14));
+      --rose-bg: linear-gradient(145deg, rgba(244, 63, 94, 0.34), rgba(159, 18, 57, 0.24));
       --emerald: #34d399;
+      --emerald-bg: linear-gradient(145deg, rgba(16, 185, 129, 0.36), rgba(4, 120, 87, 0.24));
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
-      background: radial-gradient(circle at 50% 0%, #171728 0%, var(--bg) 65%);
+      background:
+        radial-gradient(ellipse at 25% 0%, rgba(56, 189, 248, 0.08) 0%, transparent 45%),
+        radial-gradient(ellipse at 75% 0%, rgba(99, 102, 241, 0.11) 0%, transparent 50%),
+        var(--bg);
       color: var(--text);
       min-height: 100vh;
       display: flex;
@@ -39,12 +43,245 @@
       max-width: 920px;
       display: flex;
       flex-wrap: wrap;
-      align-items: baseline;
+      align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
     }
     .header h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
-    .header span { font-size: 0.85rem; color: var(--muted); }
+    .header span { font-size: 0.84rem; color: var(--muted); }
+
+    .nav-tabs {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .nav-tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .nav-tab.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .view-panel {
+      width: 100%;
+      max-width: 920px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    .view-panel.hidden { display: none; }
+
+    /* Custom matrix editor drawer */
+    .editor-panel {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .editor-panel.show { display: flex; }
+    .editor-grids {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 24px;
+    }
+    .editor-grid-box { text-align: center; }
+    .editor-grid-box h4 { font-size: 0.84rem; margin-bottom: 8px; }
+    .editor-inputs { display: grid; gap: 6px; }
+    .editor-inputs input {
+      width: 52px;
+      padding: 6px 4px;
+      text-align: center;
+      font-family: Consolas, monospace;
+      font-size: 0.92rem;
+      font-weight: 700;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+    }
+
+    /* Quick phase jump bar */
+    .phase-jumps {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+    }
+    .phase-btn {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .phase-btn.current {
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    /* Comparison Dashboard Tab */
+    .kpi-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+    .kpi-label { font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+    .kpi-val { font-size: 1.45rem; font-weight: 800; font-family: Consolas, monospace; }
+    .kpi-sub { font-size: 0.78rem; color: var(--muted); margin-top: 3px; }
+
+    .comp-card {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .bar-row {
+      display: grid;
+      grid-template-columns: 165px 1fr 190px;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.84rem;
+      padding: 6px 10px;
+      border-radius: 9px;
+      border: 1px solid transparent;
+      transition: background 0.25s ease, border-color 0.25s ease, transform 0.2s ease;
+    }
+    @keyframes winnerPop {
+      0% { transform: scale(0.985); box-shadow: 0 0 0 0 rgba(96, 165, 250, 0.45); }
+      55% { transform: scale(1.012); box-shadow: 0 0 22px 2px rgba(96, 165, 250, 0.28); }
+      100% { transform: scale(1); box-shadow: 0 0 16px rgba(59, 130, 246, 0.16); }
+    }
+    @keyframes winnerGlow {
+      0%, 100% { border-color: rgba(96, 165, 250, 0.45); box-shadow: 0 0 12px rgba(59, 130, 246, 0.12); }
+      50% { border-color: rgba(147, 197, 253, 0.85); box-shadow: 0 0 22px rgba(59, 130, 246, 0.28); }
+    }
+    @keyframes badgeSlide {
+      0% { opacity: 0; transform: translateX(-6px) scale(0.85); }
+      100% { opacity: 1; transform: translateX(0) scale(1); }
+    }
+    @keyframes haloPulse {
+      0%, 100% { r: 7.5px; opacity: 0.28; }
+      50% { r: 10.5px; opacity: 0.12; }
+    }
+    .svg-halo { animation: haloPulse 2s ease-in-out infinite; }
+    .bar-row.is-best {
+      background: rgba(59, 130, 246, 0.11);
+      border-color: rgba(96, 165, 250, 0.6);
+      animation: winnerPop 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards, winnerGlow 2.4s ease-in-out 0.45s infinite;
+    }
+    .bar-row.is-best .best-tag {
+      display: inline-block;
+      animation: badgeSlide 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .bar-track {
+      height: 18px;
+      background: #0d0d12;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 5px;
+      transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .bar-stat { font-family: Consolas, monospace; text-align: right; font-size: 0.8rem; color: var(--text); }
+    .best-tag {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #fafafa;
+      color: #09090b;
+      margin-left: 7px;
+      vertical-align: middle;
+    }
+    .insight-box {
+      width: 100%;
+      background: #0d0d12;
+      border: 1px solid var(--border);
+      border-left: 3px solid #60a5fa;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.85rem;
+      color: #d4d4d8;
+    }
+    .insight-box strong { color: #fafafa; margin-right: 6px; }
+
+    .svg-charts {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 14px;
+    }
+    .svg-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .svg-card h4 { font-size: 0.92rem; font-weight: 600; color: var(--text); }
+    .svg-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .svg-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .line-sw { width: 16px; height: 2.5px; display: inline-block; border-radius: 2px; }
+
+    .model-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 12px;
+    }
+    .model-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.84rem;
+    }
+    .model-card h3 { font-size: 1rem; font-weight: 700; }
+    .model-card ul { list-style: none; display: flex; flex-direction: column; gap: 5px; color: var(--muted); }
+    .model-card li strong { color: var(--text); }
 
     .live-banner {
       width: 100%;
@@ -134,6 +371,46 @@
     .caption-text { font-size: 0.94rem; transition: opacity 0.25s ease; }
     .caption-text strong { color: #a5b4fc; margin-right: 6px; transition: color 0.35s ease; }
     .caption.mult-phase .caption-text strong { color: var(--emerald); }
+
+    .progress-track {
+      width: 100%;
+      max-width: 920px;
+      height: 5px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--cyan), var(--emerald));
+      border-radius: 999px;
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .rule-pill {
+      font-family: Consolas, monospace;
+      font-size: 0.84rem;
+      color: #cbd5e1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 6px 14px;
+      border-radius: 10px;
+      text-align: center;
+    }
+    .kbd-hint {
+      font-size: 0.76rem;
+      color: var(--muted);
+      opacity: 0.75;
+    }
+    .kbd-hint kbd {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-family: Consolas, monospace;
+      font-size: 0.72rem;
+    }
 
     .step-pill {
       font-family: Consolas, monospace;
@@ -308,13 +585,24 @@
     .tile-a {
       background: var(--cyan-bg);
       border: 1.5px solid var(--cyan);
-      color: #e0f2fe;
+      color: #f0f9ff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 12px rgba(2, 132, 199, 0.18);
     }
     .tile-b {
       background: var(--rose-bg);
       border: 1.5px solid var(--rose);
-      color: #ffe4e6;
+      color: #fff1f2;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 12px rgba(225, 29, 72, 0.18);
     }
+    .tile-c {
+      background: var(--emerald-bg);
+      border: 1.5px solid var(--emerald);
+      color: #ecfdf5;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 16px rgba(16, 185, 129, 0.26);
+      transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease;
+    }
+    .tile-c.hidden { opacity: 0; }
+    .tile.fade-out { opacity: 0 !important; transition: opacity 0.45s ease; }
     .tile .sub { font-size: 0.66rem; opacity: 0.78; }
     .tile .num { font-size: 1.25rem; font-weight: 800; line-height: 1.1; }
     .tile.mult-hit-a { box-shadow: 0 0 20px rgba(56, 189, 248, 0.48); }
@@ -334,10 +622,18 @@
 </head>
 <body>
   <div class="header">
-    <h1>Cannon's Algorithm — Animated Visualizer</h1>
-    <span>Live C++ Viewer (auto-syncs with report/live_data.js)</span>
+    <div>
+      <h1>Cannon's Algorithm — Interactive Presentation</h1>
+      <span>Live C++ Viewer &amp; Performance Comparison</span>
+    </div>
+    <div class="nav-tabs">
+      <button id="tabAnim" class="nav-tab active">1. Cannon Visualizer</button>
+      <button id="tabComp" class="nav-tab">2. Performance Comparison</button>
+    </div>
   </div>
 
+  <!-- VIEW 1: CANNON VISUALIZER -->
+  <div id="viewAnim" class="view-panel">
   <div id="liveBanner" class="live-banner">
     <div><span class="live-dot"></span><strong id="liveMode">Live C++ Run</strong> — <span id="liveDetails"></span></div>
     <span id="liveVerify" style="font-family: Consolas, monospace; font-weight: 700; color: var(--emerald);"></span>
@@ -345,10 +641,10 @@
 
   <div class="toolbar">
     <div class="group">
-      <button id="btnPrev">← Prev</button>
-      <button id="btnNext" class="primary">Next →</button>
-      <button id="btnPlay">▶ Play</button>
-      <button id="btnReset">↺ Reset</button>
+      <button id="btnPrev">Prev</button>
+      <button id="btnNext" class="primary">Next</button>
+      <button id="btnPlay">Play</button>
+      <button id="btnReset">Reset</button>
       <select id="speedSel" title="Animation Speed">
         <option value="2200">Slow</option>
         <option value="1500" selected>Normal</option>
@@ -360,7 +656,25 @@
       <button id="g2">2×2</button>
       <button id="g3" class="active">3×3</button>
       <button id="g4">4×4</button>
-      <button id="btnRand">🎲 Random</button>
+      <button id="btnEdit">Edit</button>
+      <button id="btnRand">Random</button>
+    </div>
+  </div>
+
+  <div id="editorPanel" class="editor-panel">
+    <div class="editor-grids">
+      <div class="editor-grid-box">
+        <h4 style="color: var(--cyan);">Edit Matrix A</h4>
+        <div id="editGridA" class="editor-inputs"></div>
+      </div>
+      <div class="editor-grid-box">
+        <h4 style="color: var(--rose);">Edit Matrix B</h4>
+        <div id="editGridB" class="editor-inputs"></div>
+      </div>
+    </div>
+    <div style="display:flex; justify-content:center; gap:8px;">
+      <button id="btnApplyEdit" class="primary">Apply Custom Matrices</button>
+      <button id="btnCloseEdit">Close</button>
     </div>
   </div>
 
@@ -369,12 +683,114 @@
     <span id="stepPill" class="step-pill">Step 0 / 0</span>
   </div>
 
+  <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+  <div id="phaseJumps" class="phase-jumps"></div>
+
   <div class="stage">
     <div id="board" class="board"></div>
+    <div id="rulePill" class="rule-pill"></div>
+    <div id="cellInspector" class="rule-pill" style="display:none; border-color: rgba(52,211,153,0.45); color:#d1fae5;"></div>
     <div class="legend">
       <span><i class="swatch" style="background: var(--cyan);"></i>Matrix A (slides LEFT ←)</span>
       <span><i class="swatch" style="background: var(--rose);"></i>Matrix B (slides UP ↑)</span>
       <span><i class="swatch" style="background: var(--emerald);"></i>Sum Counter (Result C)</span>
+    </div>
+    <div class="kbd-hint">Shortcuts: <kbd>←</kbd> Prev &nbsp; <kbd>→</kbd> Next &nbsp; <kbd>Space</kbd> Play/Pause &nbsp; <kbd>R</kbd> Reset</div>
+  </div>
+  </div>
+
+  <!-- VIEW 2: PERFORMANCE & APPROACH COMPARISON -->
+  <div id="viewComp" class="view-panel hidden">
+    <div class="toolbar">
+      <div class="group">
+        <span style="color: var(--muted); font-size: 0.85rem; font-weight: 600;">Select Matrix Size (n × n):</span>
+        <button class="sz-btn" data-sz="256">256 × 256</button>
+        <button class="sz-btn" data-sz="512">512 × 512</button>
+        <button class="sz-btn" data-sz="1024">1024 × 1024</button>
+        <button class="sz-btn active" data-sz="2048">2048 × 2048</button>
+      </div>
+      <div class="group">
+        <span style="font-size: 0.8rem; color: var(--muted);">Median of 3 runs (8 cores)</span>
+        <button id="btnExportCsv" style="padding:5px 11px; font-size:0.8rem;">Export CSV</button>
+      </div>
+    </div>
+
+    <div id="kpiGrid" class="kpi-grid"></div>
+
+    <div class="svg-charts">
+      <div class="svg-card">
+        <h4>Execution Time vs. Matrix Size (log scale)</h4>
+        <div id="svgTimeChart"></div>
+        <div class="svg-legend">
+          <span><i class="line-sw" style="background:#94a3b8;"></i>Sequential</span>
+          <span><i class="line-sw" style="background:#3b82f6;"></i>OpenMP (8T)</span>
+          <span><i class="line-sw" style="background:#f59e0b;"></i>MPI (9P)</span>
+        </div>
+      </div>
+      <div class="svg-card">
+        <h4>Speedup vs. Matrix Size (T_seq / T_parallel)</h4>
+        <div id="svgSpeedupChart"></div>
+        <div class="svg-legend">
+          <span><i class="line-sw" style="background:#3b82f6;"></i>OpenMP (best)</span>
+          <span><i class="line-sw" style="background:#f59e0b;"></i>MPI (best)</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="comp-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <strong id="chartHeading" style="font-size: 0.96rem;">Execution Time Breakdown</strong>
+        <span style="font-size: 0.8rem; color: var(--muted);">Gray = Sequential &nbsp;|&nbsp; Blue = OpenMP &nbsp;|&nbsp; Amber = MPI</span>
+      </div>
+      <div id="barContainer" style="display:flex; flex-direction:column; gap:5px;"></div>
+      <div id="insightBox" class="insight-box"></div>
+    </div>
+
+    <div class="comp-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <strong style="font-size: 0.96rem;">Block Grid &amp; Zero-Padding Calculator</strong>
+        <div class="group" style="font-size:0.82rem; color:var(--muted);">
+          <label>n: <input id="calcN" type="number" min="1" max="16384" value="500" style="width:72px; padding:4px 6px; border-radius:7px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-family:Consolas;" /></label>
+          <label>MPI p: <select id="calcP" style="padding:4px 8px; font-size:0.82rem;">
+            <option value="1">1 (1x1)</option>
+            <option value="4">4 (2x2)</option>
+            <option value="9" selected>9 (3x3)</option>
+            <option value="16">16 (4x4)</option>
+            <option value="25">25 (5x5)</option>
+          </select></label>
+        </div>
+      </div>
+      <div id="calcOut" class="kpi-grid"></div>
+    </div>
+
+    <div class="model-grid">
+      <div class="model-card">
+        <h3>1. Sequential</h3>
+        <ul>
+          <li><strong>Workers:</strong> 1 CPU core</li>
+          <li><strong>Memory:</strong> Single RAM</li>
+          <li><strong>Algorithm:</strong> Standard triple loop (i, k, j)</li>
+          <li><strong>Role:</strong> Baseline timing &amp; verification</li>
+        </ul>
+      </div>
+      <div class="model-card">
+        <h3>2. OpenMP (Shared Memory)</h3>
+        <ul>
+          <li><strong>Workers:</strong> Multiple threads in 1 process</li>
+          <li><strong>Memory:</strong> Shared RAM (no message passing)</li>
+          <li><strong>Cannon Rule:</strong> bk = (bi + bj + s) mod q</li>
+          <li><strong>Best For:</strong> Single multi-core machine</li>
+        </ul>
+      </div>
+      <div class="model-card">
+        <h3>3. MPI (Distributed Memory)</h3>
+        <ul>
+          <li><strong>Workers:</strong> p = q² independent processes</li>
+          <li><strong>Memory:</strong> Private RAM per process (O(n²/p))</li>
+          <li><strong>Cannon Rule:</strong> MPI_Cart_shift + Sendrecv_replace</li>
+          <li><strong>Best For:</strong> Multi-node clusters &amp; large matrices</li>
+        </ul>
+      </div>
     </div>
   </div>
 
@@ -415,26 +831,26 @@
       let sums = Array(n * n).fill(0);
       let deltas = Array(n * n).fill(null);
 
-      const snap = (title, desc, isMult, isSplit = false) => ({
-        title, desc, isMult, isSplit,
+      const snap = (title, desc, isMult, isSplit = false, isResult = false) => ({
+        title, desc, isMult, isSplit, isResult,
         posA: posA.map(p => ({ ...p })),
         posB: posB.map(p => ({ ...p })),
         sums: [...sums],
         deltas: [...deltas]
       });
 
-      // Step 0: Two separate input matrices A and B!
+      // Step 0: separate input matrices A and B
       list.push(snap(
         "Input Matrices:",
-        `Two separate ${n}×${n} matrices A (cyan) and B (rose) ready to multiply.`,
+        `Two ${n}x${n} input matrices A and B.`,
         false,
         true
       ));
 
-      // Step 1: Merge A and B into the processor grid cells!
+      // Step 1: place A and B into the processor grid
       list.push(snap(
         "Merge into Grid:",
-        `Pair each A(i,j) and B(i,j) into cell P(i,j) with a running sum = 0.`,
+        `Place A(i,j) and B(i,j) into cell P(i,j) with sum = 0.`,
         false,
         false
       ));
@@ -446,8 +862,8 @@
             Math.floor(id / n) === row ? { r: p.r, c: (p.c - 1 + n) % n } : p
           );
           list.push(snap(
-            `Skew A — Row ${row} (${k}/${row}):`,
-            `Row ${row} of A slides 1 step LEFT (leftmost tile wraps around to the right).`,
+            `Skew A - Row ${row} (${k}/${row}):`,
+            `Shift row ${row} of A left by 1 (wrap around).`,
             false
           ));
         }
@@ -460,14 +876,14 @@
             (id % n) === col ? { r: (p.r - 1 + n) % n, c: p.c } : p
           );
           list.push(snap(
-            `Skew B — Col ${col} (${k}/${col}):`,
-            `Column ${col} of B slides 1 step UP (top tile wraps around to the bottom).`,
+            `Skew B - Col ${col} (${k}/${col}):`,
+            `Shift column ${col} of B up by 1 (wrap around).`,
             false
           ));
         }
       }
 
-      // Multiply & Shift loop
+      // Multiply and shift loop
       for (let s = 0; s < n; s++) {
         deltas = Array(n * n).fill(null);
         for (let r = 0; r < n; r++) {
@@ -483,8 +899,8 @@
         list.push(snap(
           `Multiply #${s + 1}:`,
           isLast
-            ? "Every cell multiplies A × B and adds to sum. Done — final Matrix C is complete!"
-            : "Every cell multiplies its A × B in parallel and adds the product to sum.",
+            ? "Multiply A x B in every cell and add to sum. Final sum values are ready."
+            : "Multiply A x B in every cell and add the product to sum.",
           true
         ));
 
@@ -494,24 +910,47 @@
           posB = posB.map(p => ({ r: (p.r - 1 + n) % n, c: p.c }));
           list.push(snap(
             `Shift #${s + 1}:`,
-            "All A tiles slide 1 step LEFT and all B tiles slide 1 step UP simultaneously.",
+            "Shift all A tiles 1 step left and all B tiles 1 step up.",
             false
           ));
         }
       }
+
+      // Final step: A x B = C
+      deltas = Array(n * n).fill(null);
+      posA = Array.from({ length: n * n }, (_, id) => ({ r: Math.floor(id / n), c: id % n }));
+      posB = Array.from({ length: n * n }, (_, id) => ({ r: Math.floor(id / n), c: id % n }));
+      list.push(snap(
+        "Final Result (A x B = C):",
+        `Completed ${n}x${n} output matrix C = A x B.`,
+        false,
+        false,
+        true
+      ));
       return list;
     }
 
-    let cellEls = [], sumEls = [], floatEls = [], tileAEls = [], tileBEls = [];
+    let cellEls = [], sumEls = [], floatEls = [], tileAEls = [], tileBEls = [], tileCEls = [];
     let splitBoxA = null, splitBoxB = null, splitTimes = null;
+    let eqBoxA = null, eqBoxB = null, eqBoxC = null, eqTimes = null, eqEquals = null;
+    let EQ_A_OX = 0, EQ_B_OX = 0, EQ_C_OX = 0, EQ_OY = 0, EQ_GAP = 8, EQ_SCALE = 1;
     let curCoordA = [], curCoordB = [], displayedSums = [];
 
-    function getCoords(pos, isA, isMult, isSplit) {
+    function getCoords(pos, isA, isMult, isSplit, isResult = false) {
       if (isSplit) {
         const ox = isA ? SPLIT_A_OX : SPLIT_B_OX;
         return {
           x: ox + pos.c * (TILE_W + SPLIT_GAP),
           y: SPLIT_OY + pos.r * (TILE_H + SPLIT_GAP)
+        };
+      }
+      if (isResult) {
+        const ox = isA ? EQ_A_OX : EQ_B_OX;
+        const tw = TILE_W * EQ_SCALE;
+        const th = TILE_H * EQ_SCALE;
+        return {
+          x: ox + pos.c * (tw + EQ_GAP) + (tw - TILE_W) / 2,
+          y: EQ_OY + pos.r * (th + EQ_GAP) + (th - TILE_H) / 2
         };
       }
       const tileTop = Math.floor(CELL * 0.24);
@@ -523,27 +962,27 @@
       return { x, y };
     }
 
-    function animateTile(el, fromPos, toPos, fromXY, toXY, isA, fromSplit, toSplit, duration) {
+    function animateTile(el, fromPos, toPos, fromXY, toXY, isA, fromSpecial, toSpecial, duration, toScale = 1, fromScale = 1) {
       el.getAnimations().forEach(a => a.cancel());
 
-      if (Math.abs(fromXY.x - toXY.x) < 0.5 && Math.abs(fromXY.y - toXY.y) < 0.5) {
-        el.style.transform = `translate3d(${toXY.x}px, ${toXY.y}px, 0)`;
+      if (Math.abs(fromXY.x - toXY.x) < 0.5 && Math.abs(fromXY.y - toXY.y) < 0.5 && fromScale === toScale) {
+        el.style.transform = `translate3d(${toXY.x}px, ${toXY.y}px, 0) scale(${toScale})`;
         el.style.opacity = "1";
         return;
       }
 
-      // Direct smooth glide when merging or un-merging between Split Inputs and Grid
-      if (fromSplit || toSplit) {
+      // Direct smooth glide when merging/un-merging with Split Inputs or Final A × B = C
+      if (fromSpecial || toSpecial) {
         const anim = el.animate([
-          { transform: `translate3d(${fromXY.x}px, ${fromXY.y}px, 0)` },
-          { transform: `translate3d(${toXY.x}px, ${toXY.y}px, 0)` }
+          { transform: `translate3d(${fromXY.x}px, ${fromXY.y}px, 0) scale(${fromScale})` },
+          { transform: `translate3d(${toXY.x}px, ${toXY.y}px, 0) scale(${toScale})` }
         ], {
           duration: 920,
           easing: "cubic-bezier(0.22, 1, 0.36, 1)",
           fill: "forwards"
         });
         anim.onfinish = () => {
-          el.style.transform = `translate3d(${toXY.x}px, ${toXY.y}px, 0)`;
+          el.style.transform = `translate3d(${toXY.x}px, ${toXY.y}px, 0) scale(${toScale})`;
           el.style.opacity = "1";
           anim.cancel();
         };
@@ -622,8 +1061,18 @@
       const midGap = 76;
       const splitTotal = matW * 2 + midGap;
 
-      BOARD_W = Math.max(gridTotal, splitTotal + 36);
-      BOARD_H = Math.max(gridTotal, matH + 56);
+      // Geometry for Final A × B = C equation
+      EQ_GAP = n === 4 ? 6 : 8;
+      EQ_SCALE = n === 4 ? 0.96 : n === 3 ? 0.92 : 0.88;
+      const eqTw = TILE_W * EQ_SCALE;
+      const eqTh = TILE_H * EQ_SCALE;
+      const eqMatW = n * eqTw + (n - 1) * EQ_GAP;
+      const eqMatH = n * eqTh + (n - 1) * EQ_GAP;
+      const eqSymGap = 56;
+      const eqTotal = eqMatW * 3 + eqSymGap * 2;
+
+      BOARD_W = Math.max(gridTotal, splitTotal + 36, eqTotal + 36);
+      BOARD_H = Math.max(gridTotal, matH + 56, eqMatH + 56);
       GRID_OX = Math.floor((BOARD_W - gridTotal) / 2);
 
       const splitStart = Math.floor((BOARD_W - splitTotal) / 2);
@@ -631,12 +1080,18 @@
       SPLIT_B_OX = splitStart + matW + midGap;
       SPLIT_OY = Math.floor((BOARD_H - matH) / 2) + 8;
 
+      const eqStart = Math.floor((BOARD_W - eqTotal) / 2);
+      EQ_A_OX = eqStart;
+      EQ_B_OX = eqStart + eqMatW + eqSymGap;
+      EQ_C_OX = eqStart + (eqMatW + eqSymGap) * 2;
+      EQ_OY = Math.floor((BOARD_H - eqMatH) / 2) + 8;
+
       const board = document.getElementById("board");
       board.style.width = BOARD_W + "px";
       board.style.height = BOARD_H + "px";
       board.innerHTML = "";
 
-      cellEls = []; sumEls = []; floatEls = []; tileAEls = []; tileBEls = [];
+      cellEls = []; sumEls = []; floatEls = []; tileAEls = []; tileBEls = []; tileCEls = [];
       curCoordA = []; curCoordB = []; displayedSums = Array(n * n).fill(0);
 
       // Split input frames (Matrix A × Matrix B)
@@ -666,6 +1121,38 @@
       splitTimes.style.top = Math.floor(SPLIT_OY + matH / 2) + "px";
       board.appendChild(splitTimes);
 
+      // Final equation frames: Matrix A × Matrix B = Matrix C
+      const eqPad = 12;
+      const makeEqBox = (ox, title, color) => {
+        const box = document.createElement("div");
+        box.className = "split-box hidden";
+        box.style.borderColor = color;
+        box.style.left = (ox - eqPad) + "px";
+        box.style.top = (EQ_OY - eqPad) + "px";
+        box.style.width = (eqMatW + eqPad * 2) + "px";
+        box.style.height = (eqMatH + eqPad * 2) + "px";
+        box.innerHTML = `<div class="split-title" style="color: ${color};">${title}</div>`;
+        board.appendChild(box);
+        return box;
+      };
+      eqBoxA = makeEqBox(EQ_A_OX, `Matrix A`, "var(--cyan)");
+      eqBoxB = makeEqBox(EQ_B_OX, `Matrix B`, "var(--rose)");
+      eqBoxC = makeEqBox(EQ_C_OX, `Matrix C`, "var(--emerald)");
+
+      eqTimes = document.createElement("div");
+      eqTimes.className = "split-times hidden";
+      eqTimes.textContent = "×";
+      eqTimes.style.left = Math.floor(EQ_A_OX + eqMatW + eqSymGap / 2) + "px";
+      eqTimes.style.top = Math.floor(EQ_OY + eqMatH / 2) + "px";
+      board.appendChild(eqTimes);
+
+      eqEquals = document.createElement("div");
+      eqEquals.className = "split-times hidden";
+      eqEquals.textContent = "=";
+      eqEquals.style.left = Math.floor(EQ_B_OX + eqMatW + eqSymGap / 2) + "px";
+      eqEquals.style.top = Math.floor(EQ_OY + eqMatH / 2) + "px";
+      board.appendChild(eqEquals);
+
       // Merged processor cell frames
       for (let r = 0; r < n; r++) {
         for (let c = 0; c < n; c++) {
@@ -675,6 +1162,9 @@
           el.style.height = CELL + "px";
           el.style.left = (GRID_OX + c * (CELL + GAP)) + "px";
           el.style.top = (r * (CELL + GAP)) + "px";
+          el.style.cursor = "pointer";
+          el.title = `Click to inspect C(${r},${c}) dot product`;
+          el.onclick = () => showCellBreakdown(r, c);
           el.innerHTML = `
             <div class="cell-head"><span>P(${r},${c})</span><span>C${r}${c}</span></div>
             <div class="mul-spark">×</div>
@@ -714,6 +1204,19 @@
         curCoordB.push(cb);
         board.appendChild(bEl);
         tileBEls.push(bEl);
+
+        // Output Matrix C tile (starts parked at P(r,c) cell, glides into Matrix C in A × B = C at end!)
+        const finalSums = steps[steps.length - 1].sums;
+        const cEl = document.createElement("div");
+        cEl.className = "tile tile-c hidden";
+        cEl.style.width = TILE_W + "px";
+        cEl.style.height = TILE_H + "px";
+        cEl.innerHTML = `<span class="sub">C${r}${c}</span><span class="num">${finalSums[id]}</span>`;
+        const startCx = GRID_OX + c * (CELL + GAP) + Math.floor((CELL - TILE_W) / 2);
+        const startCy = r * (CELL + GAP) + Math.floor((CELL - TILE_H) / 2);
+        cEl.style.transform = `translate3d(${startCx}px, ${startCy}px, 0) scale(0.85)`;
+        board.appendChild(cEl);
+        tileCEls.push(cEl);
       }
     }
 
@@ -730,43 +1233,84 @@
         capEl.style.opacity = "1";
       });
 
-      document.getElementById("captionBox").classList.toggle("mult-phase", st.isMult);
+      document.getElementById("captionBox").classList.toggle("mult-phase", st.isMult || st.isResult);
       document.getElementById("stepPill").textContent = `Step ${stepIdx} / ${steps.length - 1}`;
+      document.getElementById("progressFill").style.width = `${(stepIdx / Math.max(1, steps.length - 1)) * 100}%`;
+      const ruleText = st.isSplit
+        ? `Input:  C(${n}×${n}) = A(${n}×${n}) × B(${n}×${n})`
+        : st.isResult
+          ? `Output:  C(${n}×${n}) = A × B   (complete result matrix)`
+          : st.isMult
+            ? "Rule:  C(i, j) += A_local × B_local   (all cells in parallel)"
+            : st.title.startsWith("Skew A")
+              ? "Rule:  A(i, j) ← A(i, (j + 1) mod n)   [shift row left]"
+              : st.title.startsWith("Skew B")
+                ? "Rule:  B(i, j) ← B((i + 1) mod n, j)   [shift col up]"
+                : st.title.startsWith("Shift")
+                  ? "Rule:  A moves 1 LEFT (←)   |   B moves 1 UP (↑)"
+                  : "Grid:  P(i, j) holds A(i, j), B(i, j), and sum = 0";
+      document.getElementById("rulePill").textContent = ruleText;
       document.getElementById("btnPrev").disabled = stepIdx === 0;
       document.getElementById("btnNext").disabled = stepIdx === steps.length - 1;
+      updatePhaseJumps();
 
       [2, 3, 4].forEach(sz => {
         document.getElementById("g" + sz).classList.toggle("active", n === sz);
       });
 
-      // Toggle split frames vs merged processor frames
+      // Toggle split frames vs merged processor frames vs final A × B = C equation
       splitBoxA.classList.toggle("hidden", !st.isSplit);
       splitBoxB.classList.toggle("hidden", !st.isSplit);
       splitTimes.classList.toggle("hidden", !st.isSplit);
-      cellEls.forEach(el => el.classList.toggle("hidden", st.isSplit));
+      eqBoxA.classList.toggle("hidden", !st.isResult);
+      eqBoxB.classList.toggle("hidden", !st.isResult);
+      eqBoxC.classList.toggle("hidden", !st.isResult);
+      eqTimes.classList.toggle("hidden", !st.isResult);
+      eqEquals.classList.toggle("hidden", !st.isResult);
+      cellEls.forEach(el => el.classList.toggle("hidden", st.isSplit || st.isResult));
+
+      const eqTw = TILE_W * EQ_SCALE;
+      const eqTh = TILE_H * EQ_SCALE;
+      const toScale = st.isResult ? EQ_SCALE : 1;
+      const fromScale = prev.isResult ? EQ_SCALE : 1;
+      const fromSpecial = prev.isSplit || prev.isResult;
+      const toSpecial = st.isSplit || st.isResult;
 
       for (let id = 0; id < n * n; id++) {
-        const toA = getCoords(st.posA[id], true, st.isMult, st.isSplit);
+        const toA = getCoords(st.posA[id], true, st.isMult, st.isSplit, st.isResult);
         tileAEls[id].classList.toggle("mult-hit-a", st.isMult);
         if (instant) {
           tileAEls[id].getAnimations().forEach(a => a.cancel());
-          tileAEls[id].style.transform = `translate3d(${toA.x}px, ${toA.y}px, 0)`;
+          tileAEls[id].style.transform = `translate3d(${toA.x}px, ${toA.y}px, 0) scale(${toScale})`;
           tileAEls[id].style.opacity = "1";
         } else {
-          animateTile(tileAEls[id], prev.posA[id], st.posA[id], curCoordA[id], toA, true, prev.isSplit, st.isSplit, moveDur);
+          animateTile(tileAEls[id], prev.posA[id], st.posA[id], curCoordA[id], toA, true, fromSpecial, toSpecial, moveDur, toScale, fromScale);
         }
         curCoordA[id] = toA;
 
-        const toB = getCoords(st.posB[id], false, st.isMult, st.isSplit);
+        const toB = getCoords(st.posB[id], false, st.isMult, st.isSplit, st.isResult);
         tileBEls[id].classList.toggle("mult-hit-b", st.isMult);
         if (instant) {
           tileBEls[id].getAnimations().forEach(a => a.cancel());
-          tileBEls[id].style.transform = `translate3d(${toB.x}px, ${toB.y}px, 0)`;
+          tileBEls[id].style.transform = `translate3d(${toB.x}px, ${toB.y}px, 0) scale(${toScale})`;
           tileBEls[id].style.opacity = "1";
         } else {
-          animateTile(tileBEls[id], prev.posB[id], st.posB[id], curCoordB[id], toB, false, prev.isSplit, st.isSplit, moveDur);
+          animateTile(tileBEls[id], prev.posB[id], st.posB[id], curCoordB[id], toB, false, fromSpecial, toSpecial, moveDur, toScale, fromScale);
         }
         curCoordB[id] = toB;
+
+        const r = Math.floor(id / n), c = id % n;
+        const cEl = tileCEls[id];
+        cEl.classList.toggle("hidden", !st.isResult);
+        if (st.isResult) {
+          const rx = EQ_C_OX + c * (eqTw + EQ_GAP) + (eqTw - TILE_W) / 2;
+          const ry = EQ_OY + r * (eqTh + EQ_GAP) + (eqTh - TILE_H) / 2;
+          cEl.style.transform = `translate3d(${rx}px, ${ry}px, 0) scale(${EQ_SCALE})`;
+        } else {
+          const startCx = GRID_OX + c * (CELL + GAP) + Math.floor((CELL - TILE_W) / 2);
+          const startCy = r * (CELL + GAP) + Math.floor((CELL - TILE_H) / 2);
+          cEl.style.transform = `translate3d(${startCx}px, ${startCy}px, 0) scale(0.85)`;
+        }
       }
 
       for (let idx = 0; idx < n * n; idx++) {
@@ -793,7 +1337,7 @@
       if (timer) {
         clearInterval(timer);
         timer = null;
-        document.getElementById("btnPlay").textContent = "▶ Play";
+        document.getElementById("btnPlay").textContent = "Play";
       }
     }
 
@@ -803,7 +1347,7 @@
         prevStepIdx = 0;
         renderStep(true);
       }
-      document.getElementById("btnPlay").textContent = "⏸ Pause";
+      document.getElementById("btnPlay").textContent = "Pause";
       const delay = Number(document.getElementById("speedSel").value);
       timer = setInterval(() => {
         if (stepIdx < steps.length - 1) {
@@ -835,7 +1379,369 @@
     });
     document.getElementById("btnRand").onclick = () => resetAll(true);
 
+    // Keyboard shortcuts for live presentations
+    window.addEventListener("keydown", (e) => {
+      if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
+      if (document.getElementById("viewAnim").classList.contains("hidden")) return;
+      if (e.key === "ArrowRight") { stopPlay(); if (stepIdx < steps.length - 1) { stepIdx++; renderStep(false); } }
+      else if (e.key === "ArrowLeft") { stopPlay(); if (stepIdx > 0) { stepIdx--; renderStep(false); } }
+      else if (e.key === " ") { e.preventDefault(); timer ? stopPlay() : startPlay(); }
+      else if (e.key === "r" || e.key === "R") { stopPlay(); stepIdx = 0; prevStepIdx = 0; renderStep(true); }
+    });
+
+    // Quick phase jump pills
+    function updatePhaseJumps() {
+      const box = document.getElementById("phaseJumps");
+      if (!box || !steps.length) return;
+      const firstMult = steps.findIndex(s => s.isMult);
+      const afterSkew = Math.max(1, firstMult - 1);
+      const targets = [
+        { label: "Inputs", idx: 0 },
+        { label: "Merge", idx: 1 },
+        { label: "After Skew", idx: afterSkew },
+        { label: "Multiply #1", idx: firstMult },
+        { label: "Final A×B=C", idx: steps.length - 1 }
+      ];
+      box.innerHTML = targets.map(t =>
+        `<button class="phase-btn ${stepIdx === t.idx ? "current" : ""}" data-idx="${t.idx}">${t.label}</button>`
+      ).join("");
+      box.querySelectorAll("button").forEach(btn => {
+        btn.onclick = () => {
+          stopPlay();
+          stepIdx = Number(btn.dataset.idx);
+          prevStepIdx = stepIdx;
+          renderStep(true);
+        };
+      });
+    }
+
+    // Custom matrix editor
+    function populateEditor() {
+      const mk = (elId, arr, prefix) => {
+        const el = document.getElementById(elId);
+        el.style.gridTemplateColumns = `repeat(${n}, 52px)`;
+        el.innerHTML = arr.map((v, i) => `<input type="number" id="${prefix}_${i}" value="${v}" />`).join("");
+      };
+      mk("editGridA", Avals, "edA");
+      mk("editGridB", Bvals, "edB");
+    }
+    document.getElementById("btnEdit").onclick = () => {
+      const panel = document.getElementById("editorPanel");
+      const opening = !panel.classList.contains("show");
+      if (opening) populateEditor();
+      panel.classList.toggle("show");
+    };
+    document.getElementById("btnCloseEdit").onclick = () => {
+      document.getElementById("editorPanel").classList.remove("show");
+    };
+    document.getElementById("btnApplyEdit").onclick = () => {
+      Avals = Array.from({ length: n * n }, (_, i) => Number(document.getElementById(`edA_${i}`).value) || 0);
+      Bvals = Array.from({ length: n * n }, (_, i) => Number(document.getElementById(`edB_${i}`).value) || 0);
+      document.getElementById("editorPanel").classList.remove("show");
+      stopPlay();
+      steps = buildTimeline();
+      stepIdx = 0;
+      prevStepIdx = 0;
+      buildBoardDOM();
+      renderStep(true);
+    };
+
+    // Tab switching (Visualizer <-> Performance Comparison)
+    document.getElementById("tabAnim").onclick = () => {
+      document.getElementById("tabAnim").classList.add("active");
+      document.getElementById("tabComp").classList.remove("active");
+      document.getElementById("viewAnim").classList.remove("hidden");
+      document.getElementById("viewComp").classList.add("hidden");
+    };
+    document.getElementById("tabComp").onclick = () => {
+      stopPlay();
+      document.getElementById("tabComp").classList.add("active");
+      document.getElementById("tabAnim").classList.remove("active");
+      document.getElementById("viewComp").classList.remove("hidden");
+      document.getElementById("viewAnim").classList.add("hidden");
+      renderComparison(selectedSize);
+    };
+
+    // High-contrast scientific palette (Slate = Sequential, Blue = OpenMP, Amber = MPI)
+    const PAL = { seq: "#94a3b8", omp: "#3b82f6", mpi: "#f59e0b" };
+    const BENCH = {
+      256: [
+        { label: "Sequential (1 core)", time: 0.0281, workers: 1, color: PAL.seq },
+        { label: "OpenMP (1 thread)",   time: 0.0250, workers: 1, color: PAL.omp },
+        { label: "OpenMP (2 threads)",  time: 0.0150, workers: 2, color: PAL.omp },
+        { label: "OpenMP (4 threads)",  time: 0.0070, workers: 4, color: PAL.omp },
+        { label: "OpenMP (8 threads)",  time: 0.0100, workers: 8, color: PAL.omp },
+        { label: "MPI (1 process)",     time: 0.0315, workers: 1, color: PAL.mpi },
+        { label: "MPI (4 processes)",   time: 0.0100, workers: 4, color: PAL.mpi },
+        { label: "MPI (9 processes)",   time: 0.0302, workers: 9, color: PAL.mpi }
+      ],
+      512: [
+        { label: "Sequential (1 core)", time: 0.1999, workers: 1, color: PAL.seq },
+        { label: "OpenMP (1 thread)",   time: 0.1310, workers: 1, color: PAL.omp },
+        { label: "OpenMP (2 threads)",  time: 0.1200, workers: 2, color: PAL.omp },
+        { label: "OpenMP (4 threads)",  time: 0.0910, workers: 4, color: PAL.omp },
+        { label: "OpenMP (8 threads)",  time: 0.1040, workers: 8, color: PAL.omp },
+        { label: "MPI (1 process)",     time: 0.3646, workers: 1, color: PAL.mpi },
+        { label: "MPI (4 processes)",   time: 0.0893, workers: 4, color: PAL.mpi },
+        { label: "MPI (9 processes)",   time: 0.0986, workers: 9, color: PAL.mpi }
+      ],
+      1024: [
+        { label: "Sequential (1 core)", time: 3.5422, workers: 1, color: PAL.seq },
+        { label: "OpenMP (1 thread)",   time: 2.3090, workers: 1, color: PAL.omp },
+        { label: "OpenMP (2 threads)",  time: 1.3990, workers: 2, color: PAL.omp },
+        { label: "OpenMP (4 threads)",  time: 0.5630, workers: 4, color: PAL.omp },
+        { label: "OpenMP (8 threads)",  time: 0.5200, workers: 8, color: PAL.omp },
+        { label: "MPI (1 process)",     time: 2.2987, workers: 1, color: PAL.mpi },
+        { label: "MPI (4 processes)",   time: 0.6915, workers: 4, color: PAL.mpi },
+        { label: "MPI (9 processes)",   time: 0.4668, workers: 9, color: PAL.mpi }
+      ],
+      2048: [
+        { label: "Sequential (1 core)", time: 25.6692, workers: 1, color: PAL.seq },
+        { label: "OpenMP (1 thread)",   time: 15.2840, workers: 1, color: PAL.omp },
+        { label: "OpenMP (2 threads)",  time: 9.6620,  workers: 2, color: PAL.omp },
+        { label: "OpenMP (4 threads)",  time: 5.4400,  workers: 4, color: PAL.omp },
+        { label: "OpenMP (8 threads)",  time: 4.2280,  workers: 8, color: PAL.omp },
+        { label: "MPI (1 process)",     time: 15.2702, workers: 1, color: PAL.mpi },
+        { label: "MPI (4 processes)",   time: 5.4685,  workers: 4, color: PAL.mpi },
+        { label: "MPI (9 processes)",   time: 3.7665,  workers: 9, color: PAL.mpi }
+      ]
+    };
+
+    const INSIGHTS = {
+      256: "At n = 256, computation is very short (~28 ms). OpenMP (4 threads) is fastest at 0.007 s (4.0x), while MPI (9 processes) is slower due to process and scatter/gather overhead.",
+      512: "At n = 512, OpenMP (4 threads, 0.091 s) and MPI (4 processes, 0.089 s) achieve nearly identical speedups (~2.2x) as computation begins to outweigh setup cost.",
+      1024: "At n = 1024, computation dominates communication. MPI (9 processes) leads at 0.467 s (7.6x speedup), closely followed by OpenMP (8 threads) at 0.520 s (6.8x).",
+      2048: "At n = 2048, MPI (9 processes) reaches 3.767 s (6.8x faster than sequential), cutting runtime by 21.9 seconds. OpenMP (8 threads) achieves 4.228 s (6.1x)."
+    };
+
+    function drawSvgCharts(activeSz) {
+      const szs = [256, 512, 1024, 2048];
+      const activeIdx = szs.indexOf(activeSz);
+      const W = 400, H = 200, padL = 48, padR = 16, padT = 14, padB = 28;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const xPos = i => padL + (i / (szs.length - 1)) * plotW;
+
+      const makePath = (vals, yFn) => vals.map((v, i) => `${i === 0 ? "M" : "L"}${xPos(i).toFixed(1)},${yFn(v).toFixed(1)}`).join(" ");
+      const makeDots = (vals, yFn, col, fmt) => vals.map((v, i) => {
+        const isSel = i === activeIdx;
+        return `
+          ${isSel ? `<circle class="svg-halo" cx="${xPos(i).toFixed(1)}" cy="${yFn(v).toFixed(1)}" r="8" fill="${col}" opacity="0.24" />` : ""}
+          <circle cx="${xPos(i).toFixed(1)}" cy="${yFn(v).toFixed(1)}" r="${isSel ? 5 : 3.4}" fill="${col}" stroke="${isSel ? "#ffffff" : "none"}" stroke-width="1.5" style="cursor:pointer;" onclick="renderComparison(${szs[i]})">
+            <title>${szs[i]}x${szs[i]}: ${fmt(v)}</title>
+          </circle>
+        `;
+      }).join("");
+
+      const activeGuide = activeIdx >= 0
+        ? `<line x1="${xPos(activeIdx)}" y1="${padT}" x2="${xPos(activeIdx)}" y2="${H - padB}" stroke="#52525b" stroke-width="1.2" stroke-dasharray="4,3" />`
+        : "";
+
+      // 1) Log-scale execution time chart
+      const seqT = szs.map(s => BENCH[s][0].time);
+      const ompT = szs.map(s => BENCH[s][4].time);
+      const mpiT = szs.map(s => BENCH[s][7].time);
+      const minLog = Math.log10(0.005), maxLog = Math.log10(40);
+      const yLog = v => padT + (1 - (Math.log10(v) - minLog) / (maxLog - minLog)) * plotH;
+
+      const yTicksLog = [0.01, 0.1, 1, 10];
+      document.getElementById("svgTimeChart").innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;">
+          ${yTicksLog.map(t => `
+            <line x1="${padL}" y1="${yLog(t)}" x2="${W - padR}" y2="${yLog(t)}" stroke="#272732" stroke-dasharray="3,3" />
+            <text x="${padL - 6}" y="${yLog(t) + 3}" text-anchor="end" fill="#71717a" font-size="10" font-family="Consolas">${t}s</text>
+          `).join("")}
+          ${activeGuide}
+          ${szs.map((s, i) => `<text x="${xPos(i)}" y="${H - 6}" text-anchor="middle" fill="${i === activeIdx ? "#fafafa" : "#71717a"}" font-weight="${i === activeIdx ? "700" : "400"}" font-size="10" font-family="Consolas" style="cursor:pointer;" onclick="renderComparison(${s})">${s}</text>`).join("")}
+          <path d="${makePath(seqT, yLog)}" fill="none" stroke="#94a3b8" stroke-width="2.2" />
+          <path d="${makePath(ompT, yLog)}" fill="none" stroke="#3b82f6" stroke-width="2.2" />
+          <path d="${makePath(mpiT, yLog)}" fill="none" stroke="#f59e0b" stroke-width="2.2" />
+          ${makeDots(seqT, yLog, "#94a3b8", v => v.toFixed(3) + " s")}
+          ${makeDots(ompT, yLog, "#3b82f6", v => v.toFixed(3) + " s")}
+          ${makeDots(mpiT, yLog, "#f59e0b", v => v.toFixed(3) + " s")}
+        </svg>
+      `;
+
+      // 2) Best Speedup vs Matrix Size chart
+      const ompSp = szs.map(s => BENCH[s][0].time / Math.min(...BENCH[s].slice(1, 5).map(r => r.time)));
+      const mpiSp = szs.map(s => BENCH[s][0].time / Math.min(...BENCH[s].slice(5, 8).map(r => r.time)));
+      const yLin = v => padT + (1 - v / 8.5) * plotH;
+      const yTicksLin = [0, 2, 4, 6, 8];
+
+      document.getElementById("svgSpeedupChart").innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;">
+          ${yTicksLin.map(t => `
+            <line x1="${padL}" y1="${yLin(t)}" x2="${W - padR}" y2="${yLin(t)}" stroke="#272732" stroke-dasharray="3,3" />
+            <text x="${padL - 6}" y="${yLin(t) + 3}" text-anchor="end" fill="#71717a" font-size="10" font-family="Consolas">${t}x</text>
+          `).join("")}
+          ${activeGuide}
+          ${szs.map((s, i) => `<text x="${xPos(i)}" y="${H - 6}" text-anchor="middle" fill="${i === activeIdx ? "#fafafa" : "#71717a"}" font-weight="${i === activeIdx ? "700" : "400"}" font-size="10" font-family="Consolas" style="cursor:pointer;" onclick="renderComparison(${s})">${s}</text>`).join("")}
+          <path d="${makePath(ompSp, yLin)}" fill="none" stroke="#3b82f6" stroke-width="2.3" />
+          <path d="${makePath(mpiSp, yLin)}" fill="none" stroke="#f59e0b" stroke-width="2.3" />
+          ${makeDots(ompSp, yLin, "#3b82f6", v => v.toFixed(2) + "x")}
+          ${makeDots(mpiSp, yLin, "#f59e0b", v => v.toFixed(2) + "x")}
+        </svg>
+      `;
+    }
+
+    let selectedSize = 2048;
+    function renderComparison(sz) {
+      selectedSize = sz;
+      drawSvgCharts(sz);
+      document.querySelectorAll(".sz-btn").forEach(b => b.classList.toggle("active", Number(b.dataset.sz) === sz));
+      const rows = BENCH[sz];
+      const seqT = rows[0].time;
+      const maxT = Math.max(...rows.map(r => r.time));
+      const fastest = rows.reduce((best, r) => r.time < best.time ? r : best, rows[0]);
+      const bestSp = seqT / fastest.time;
+      const savedPct = (1 - fastest.time / seqT) * 100;
+
+      document.getElementById("chartHeading").textContent = `Execution Time Breakdown for n = ${sz} x ${sz} (Lower is Faster)`;
+      document.getElementById("kpiGrid").innerHTML = `
+        <div class="kpi-card">
+          <div class="kpi-label">Sequential Baseline</div>
+          <div class="kpi-val">${seqT.toFixed(3)} s</div>
+          <div class="kpi-sub">1 CPU core</div>
+        </div>
+        <div class="kpi-card" style="border-color: rgba(96, 165, 250, 0.55);">
+          <div class="kpi-label">Fastest Configuration</div>
+          <div class="kpi-val">${fastest.time.toFixed(3)} s</div>
+          <div class="kpi-sub">${fastest.label}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Peak Speedup</div>
+          <div class="kpi-val">${bestSp.toFixed(2)}x</div>
+          <div class="kpi-sub">${savedPct.toFixed(0)}% time reduction</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Total Operations</div>
+          <div class="kpi-val">${(2 * Math.pow(sz, 3) / 1e6).toFixed(0)}M</div>
+          <div class="kpi-sub">FLOPs (${sz} x ${sz})</div>
+        </div>
+      `;
+
+      document.getElementById("barContainer").innerHTML = rows.map(r => {
+        const pct = Math.max(2, (r.time / maxT) * 100);
+        const sp = seqT / r.time;
+        const eff = (sp / r.workers) * 100;
+        const isBest = r === fastest;
+        return `
+          <div class="bar-row ${isBest ? "is-best" : ""}">
+            <span style="color: ${isBest ? "#fafafa" : "#d4d4d8"}; font-weight: ${isBest ? 600 : 400};">
+              ${r.label}${isBest ? '<span class="best-tag">Fastest</span>' : ""}
+            </span>
+            <div class="bar-track">
+              <div class="bar-fill" data-target="${pct}" style="width: 0%; background: ${r.color}; opacity: ${isBest ? 1 : 0.72};"></div>
+            </div>
+            <span class="bar-stat">${r.time.toFixed(3)}s <span style="color: var(--muted);">| ${sp.toFixed(1)}x | ${eff.toFixed(0)}%</span></span>
+          </div>
+        `;
+      }).join("");
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          document.querySelectorAll("#barContainer .bar-fill").forEach(el => {
+            el.style.width = el.dataset.target + "%";
+          });
+        });
+      });
+
+      document.getElementById("insightBox").innerHTML = `<strong>Takeaway (n = ${sz}):</strong>${INSIGHTS[sz]}`;
+    }
+
+    document.querySelectorAll(".sz-btn").forEach(b => {
+      b.onclick = () => renderComparison(Number(b.dataset.sz));
+    });
+
+    // Click any grid cell P(r, c) to show its exact dot-product calculation
+    function showCellBreakdown(r, c) {
+      const box = document.getElementById("cellInspector");
+      const parts = [];
+      let total = 0;
+      for (let k = 0; k < n; k++) {
+        const a = Avals[r * n + k];
+        const b = Bvals[k * n + c];
+        total += a * b;
+        parts.push(`(${a}x${b})`);
+      }
+      box.style.display = "block";
+      box.textContent = `C(${r},${c}) = Row ${r} of A . Col ${c} of B = ${parts.join(" + ")} = ${total}`;
+    }
+
+    // Block grid and zero-padding calculator for MPI/Cannon
+    function updateCalc() {
+      const nVal = Math.max(1, parseInt(document.getElementById("calcN").value, 10) || 1);
+      const pVal = parseInt(document.getElementById("calcP").value, 10) || 4;
+      const qVal = Math.round(Math.sqrt(pVal));
+      const nPad = Math.ceil(nVal / qVal) * qVal;
+      const bVal = nPad / qVal;
+      const padded = nPad !== nVal;
+      const memBytes = 3 * bVal * bVal * 8; // 3 local double blocks (A, B, C)
+      const memStr = memBytes >= 1048576
+        ? (memBytes / 1048576).toFixed(2) + " MB"
+        : (memBytes / 1024).toFixed(1) + " KB";
+
+      document.getElementById("calcOut").innerHTML = `
+        <div class="kpi-card" style="padding:10px 14px;">
+          <div class="kpi-label">Grid Size (q x q)</div>
+          <div class="kpi-val" style="font-size:1.15rem;">${qVal} x ${qVal}</div>
+          <div class="kpi-sub">${pVal} MPI process${pVal > 1 ? "es" : ""}</div>
+        </div>
+        <div class="kpi-card" style="padding:10px 14px;">
+          <div class="kpi-label">Padded Matrix (n_pad)</div>
+          <div class="kpi-val" style="font-size:1.15rem;">${nPad} x ${nPad}</div>
+          <div class="kpi-sub">${padded ? `+${nPad - nVal} zero row(s)/col(s)` : "No padding needed"}</div>
+        </div>
+        <div class="kpi-card" style="padding:10px 14px;">
+          <div class="kpi-label">Block Size per Process</div>
+          <div class="kpi-val" style="font-size:1.15rem;">${bVal} x ${bVal}</div>
+          <div class="kpi-sub">${(bVal * bVal).toLocaleString()} doubles / block</div>
+        </div>
+        <div class="kpi-card" style="padding:10px 14px;">
+          <div class="kpi-label">Local RAM / Process</div>
+          <div class="kpi-val" style="font-size:1.15rem;">${memStr}</div>
+          <div class="kpi-sub">3 blocks (local A, B, C)</div>
+        </div>
+      `;
+    }
+    document.getElementById("calcN").oninput = updateCalc;
+    document.getElementById("calcP").onchange = updateCalc;
+    updateCalc();
+
+    // One-click CSV export of benchmark results
+    document.getElementById("btnExportCsv").onclick = () => {
+      const lines = ["n,config,time_s,workers,speedup,efficiency_pct"];
+      Object.keys(BENCH).forEach(sz => {
+        const seqT = BENCH[sz][0].time;
+        BENCH[sz].forEach(r => {
+          const sp = seqT / r.time;
+          const eff = (sp / r.workers) * 100;
+          lines.push(`${sz},"${r.label}",${r.time},${r.workers},${sp.toFixed(3)},${eff.toFixed(1)}`);
+        });
+      });
+      const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "cannon_benchmark_results.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
     resetAll(false);
+
+    // Optional: open the page at a given step, e.g. cannon_visualizer.html#step=8 (used for report screenshots)
+    function applyHashStep() {
+      if (location.hash.includes("tab=comp")) {
+        document.getElementById("tabComp").click();
+        return;
+      }
+      const m = location.hash.match(/step=(\d+)/);
+      if (!m) return;
+      stepIdx = Math.min(Number(m[1]), steps.length - 1);
+      prevStepIdx = stepIdx;
+      renderStep(true);
+    }
+    applyHashStep();
 
     // Live-sync with C++ runs exported to report/live_data.js
     let lastLiveSig = "";
@@ -861,6 +1767,7 @@
         prevStepIdx = 0;
         buildBoardDOM();
         renderStep(true);
+        applyHashStep();
 
         const finalSums = steps[steps.length - 1].sums;
         const matches = d.C && finalSums.every((v, i) => Math.abs(v - Number(d.C[i])) < 1e-6);
@@ -870,7 +1777,7 @@
         document.getElementById("liveDetails").textContent =
           `n = ${d.n}×${d.n}  |  ${d.workers} worker${d.workers > 1 ? "s" : ""}  |  ${d.time} s`;
         document.getElementById("liveVerify").textContent =
-          matches ? "✓ Matches C++ Output" : "⚠ Mismatch vs C++ Output";
+          matches ? "Verified (matches C++ output)" : "Mismatch vs C++ output";
       };
       s.onerror = () => {};
       document.body.appendChild(s);
